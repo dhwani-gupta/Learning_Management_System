@@ -15,7 +15,7 @@ const CourseCard = ({ course }: Course) => {
     <View
       style={{
         width: "90%",
-        height: "18%",
+        height: "20%",
         backgroundColor: "pink",
         marginTop: 10,
         borderColor: "black",

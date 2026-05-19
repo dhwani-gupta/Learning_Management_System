@@ -1,10 +1,11 @@
 import CourseCard from "@/components/CourseCard";
 import { useEffect, useState } from "react";
-import { Text, View, ScrollView } from "react-native";
+import { Text, View, ScrollView, FlatList} from "react-native";
 import { fetchCourses } from "@/src/api/courses";
 
 const CoursesPage = () => {
   const [courses, setCourses] = useState([]);
+
   useEffect(() => {
     const getCourses = async () => {
       try {
@@ -18,19 +19,29 @@ const CoursesPage = () => {
     getCourses();
   }, []);
 
+  const totalCount = courses.length;
+  console.log(totalCount);
+  const numberOfPages = totalCount / 10;
+  console.log(numberOfPages);
   return (
     <View
-      style={{ flex: 1, width: "100%",height:"auto", alignItems: "center" }}
     >
       <Text>Courses</Text>
-      <ScrollView
-        style={{ width: "100%", height:'100%' , flex:1}}
-        contentContainerStyle={{ alignItems: "center", }}
+      {/* <ScrollView
+        style={{ width: "100%", height: "100%", flex: 1 }}
+        contentContainerStyle={{ alignItems: "center" }}
       >
         {courses.map((course, index) => (
           <CourseCard key={index} course={course} />
         ))}
-      </ScrollView>
+      </ScrollView> */}
+
+      <FlatList
+        data={courses}
+        keyExtractor={(item, index) => index.toString()}
+        renderItem={({ item }) => <CourseCard course={item} />}
+        
+      />
     </View>
   );
 };
