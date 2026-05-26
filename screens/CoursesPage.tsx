@@ -1,238 +1,103 @@
+import Button from "@/components/Button";
 import CourseCard from "@/components/CourseCard";
 import { COLORS } from "@/constants/Colors";
-import { fetchCourses, fetchInstructors } from "@/src/api/courses";
-import { Course, Instructor } from "@/src/types/course";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import {
-    ActivityIndicator,
-    Alert,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
-} from "react-native";
+import { fetchCourses } from "@/src/api/courses";
+import { useEffect, useState } from "react";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 
 const CoursesPage = () => {
-  const router = useRouter();
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [filteredCourses, setFilteredCourses] = useState<Course[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
+  const [courses, setCourses] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
 
-  // Load bookmarks from local storage
-  const loadBookmarks = async () => {
-    try {
-      const savedBookmarks = await AsyncStorage.getItem("bookmarkedCourses");
-      if (savedBookmarks) {
-        setBookmarks(new Set(JSON.parse(savedBookmarks)));
-      }
-    } catch (error) {
-      console.log("Error loading bookmarks:", error);
-    }
-  };
+  const coursePerPage = 10;
 
-  // Save bookmarks to local storage
-  const saveBookmarks = async (updatedBookmarks: Set<string>) => {
-    try {
-      await AsyncStorage.setItem(
-        "bookmarkedCourses",
-        JSON.stringify(Array.from(updatedBookmarks)),
-      );
-    } catch (error) {
-      console.log("Error saving bookmarks:", error);
-    }
-  };
-
-  // Fetch courses and instructors
-  const loadCourses = async () => {
-    try {
-      setLoading(true);
-      const [coursesRes, instructorsRes] = await Promise.all([
-        fetchCourses(),
-        fetchInstructors(),
-      ]);
-
-      // Handle the nested data structure from API
-      let coursesList = [];
-      if (coursesRes?.data?.data && Array.isArray(coursesRes.data.data)) {
-        coursesList = coursesRes.data.data;
-      } else if (coursesRes?.data && Array.isArray(coursesRes.data)) {
-        coursesList = coursesRes.data;
-      }
-
-      if (coursesList.length > 0) {
-        const instructorsMap: { [key: string]: Instructor } = {};
-        let instructorsData = [];
-
-        if (
-          instructorsRes?.data?.data &&
-          Array.isArray(instructorsRes.data.data)
-        ) {
-          instructorsData = instructorsRes.data.data;
-        } else if (instructorsRes?.data && Array.isArray(instructorsRes.data)) {
-          instructorsData = instructorsRes.data;
-        }
-
-        instructorsData.forEach((instructor: any, index: number) => {
-          instructorsMap[index] = {
-            id: instructor.id || `instructor-${index}`,
-            firstName:
-              instructor.firstName ||
-              instructor.first_name ||
-              instructor.name?.first ||
-              "Unknown",
-            lastName:
-              instructor.lastName ||
-              instructor.last_name ||
-              instructor.name?.last ||
-              "",
-            email: instructor.email || "",
-            avatar:
-              instructor.avatar ||
-              instructor.image ||
-              instructor.picture?.thumbnail ||
-              "",
-          };
-        });
-
-        const coursesWithInstructors = coursesList.map(
-          (course: any, index: number) => ({
-            id: course.id || `course-${index}`,
-            title: course.title || "Untitled Course",
-            description: course.description || "",
-            price: course.price || 0,
-            thumbnail: course.thumbnail || course.image || "",
-            image: course.image || course.thumbnail || "",
-            rating: course.rating || 0,
-            reviews: course.stock || 0,
-            instructor:
-              instructorsMap[index % Object.keys(instructorsMap).length],
-          }),
-        );
-
-        setCourses(coursesWithInstructors);
-        setFilteredCourses(coursesWithInstructors);
-      }
-    } catch (error: any) {
-      console.log("Error loading courses:", error);
-      const errorMessage =
-        error?.response?.data?.message || "Failed to load courses";
-      Alert.alert("Error", errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Initial load
   useEffect(() => {
-    loadCourses();
-    loadBookmarks();
+    const getCourses = async () => {
+      try {
+        const data = await fetchCourses();
+        setCourses(data.data.data);
+        // console.log(data.data.data)
+      } catch (error) {
+        console.log("Error fetching courses", error);
+      }
+    };
+    getCourses();
   }, []);
 
-  // Handle search
-  const handleSearch = (query: string) => {
-    setSearchQuery(query);
-    if (query.trim() === "") {
-      setFilteredCourses(courses);
-    } else {
-      const filtered = courses.filter(
-        (course) =>
-          course.title.toLowerCase().includes(query.toLowerCase()) ||
-          course.description.toLowerCase().includes(query.toLowerCase()),
-      );
-      setFilteredCourses(filtered);
-    }
-  };
+  const startIndexCourse = (currentPage - 1) * coursePerPage;
+  console.log(startIndexCourse);
+  const endIndexCourse = startIndexCourse + coursePerPage;
+  console.log(endIndexCourse);
 
-  // Handle pull to refresh
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await loadCourses();
-    setRefreshing(false);
-  }, []);
+  const paginatedCourses = courses.slice(startIndexCourse, endIndexCourse);
 
-  // Toggle bookmark
-  const toggleBookmark = (courseId: string) => {
-    const newBookmarks = new Set(bookmarks);
-    if (newBookmarks.has(courseId)) {
-      newBookmarks.delete(courseId);
-    } else {
-      newBookmarks.add(courseId);
-    }
-    setBookmarks(newBookmarks);
-    saveBookmarks(newBookmarks);
-  };
+  const totalCount = courses.length;
+  // console.log(totalCount);
+  const numberOfPages = totalCount / coursePerPage;
+  // console.log(numberOfPages);
+
+  const isPrevDisabled = currentPage === 1;
+  const isNextDisabled = currentPage === numberOfPages;
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Discover Courses</Text>
-        <Text style={styles.headerSubtitle}>
-          Explore amazing learning opportunities
-        </Text>
-      </View>
+      <Text style={styles.title}>Courses</Text>
 
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search courses..."
-          placeholderTextColor={COLORS.textLight}
-          value={searchQuery}
-          onChangeText={handleSearch}
-        />
-        <MaterialCommunityIcons
-          name="magnify"
-          size={20}
-          color={COLORS.textLight}
-          style={styles.searchIcon}
-        />
-      </View>
-
-      {/* Courses List */}
-      {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.enabled} />
-        </View>
-      ) : filteredCourses.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <Text style={styles.emptyText}>
-            {searchQuery ? "No courses found" : "No courses available"}
-          </Text>
-        </View>
-      ) : (
-        <ScrollView
-          style={styles.scrollView}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-          showsVerticalScrollIndicator={false}
-        >
-          {filteredCourses.map((course) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              onPress={() =>
-                router.push({
-                  pathname: "/course-details",
-                  params: { id: course.id },
-                })
-              }
-              onBookmarkPress={() => toggleBookmark(course.id)}
-              isBookmarked={bookmarks.has(course.id)}
+      <FlatList
+        data={paginatedCourses}
+        keyExtractor={(item, index) => index.toString()}
+        renderItem={({ item }) => <CourseCard course={item} />}
+        style={styles.flatList}
+        ListFooterComponent={
+          <View style={styles.paginationContainer}>
+            <Button
+              onPress={() => {
+                if (currentPage > 1) {
+                  setCurrentPage(currentPage - 1);
+                }
+              }}
+              label="Prev"
+              style={[
+                styles.paginationButton,
+                isPrevDisabled
+                  ? { backgroundColor: COLORS.cardImagePlaceholder }
+                  : { backgroundColor: COLORS.paginationActive },
+              ]}
+              textStyle={[
+                styles.pageIndicator,
+                isPrevDisabled
+                  ? { color: COLORS.paginationActive }
+                  : { color: COLORS.cardImagePlaceholder },
+              ]}
+              disabled={isPrevDisabled}
             />
-          ))}
-          <View style={styles.bottomSpacing} />
-        </ScrollView>
-      )}
+            <Text style={styles.pageIndicator}>
+              {currentPage} / {numberOfPages}
+            </Text>
+            <Button
+              onPress={() => {
+                if (currentPage < numberOfPages) {
+                  setCurrentPage(currentPage + 1);
+                }
+              }}
+              label="Next"
+              style={[
+                styles.paginationButton,
+                isNextDisabled
+                  ? { backgroundColor: COLORS.cardImagePlaceholder }
+                  : { backgroundColor: COLORS.paginationActive },
+              ]}
+              textStyle={[
+                styles.pageIndicator,
+                isNextDisabled
+                  ? { color: COLORS.paginationActive }
+                  : { color: COLORS.cardImagePlaceholder },
+              ]}
+              disabled={isNextDisabled}
+            />
+          </View>
+        }
+      />
     </View>
   );
 };
@@ -240,58 +105,35 @@ const CoursesPage = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    justifyContent: "center",
+    alignItems: "center",
+    width: "100%",
   },
-  header: {
-    paddingTop: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+  title: {
+    fontSize: 18,
+    fontWeight: "600",
   },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-    marginBottom: 4,
+  flatList: {
+    width: "100%",
   },
-  headerSubtitle: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
+  paginationContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 30,
+    marginTop: 20,
+    gap: 10,
   },
-  searchContainer: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    position: "relative",
-  },
-  searchInput: {
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: COLORS.textPrimary,
-    paddingRight: 40,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  searchIcon: {
-    position: "absolute",
-    right: 12,
-    top: 12,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
+  paginationButton: {
+    width: 70,
+    height: 30,
+    borderRadius: 10,
+    paddingHorizontal: 15,
     justifyContent: "center",
     alignItems: "center",
   },
-  emptyText: {
-    fontSize: 16,
-    color: COLORS.textSecondary,
-  },
-  bottomSpacing: {
-    height: 20,
+  pageIndicator: {
+    fontWeight: "500",
   },
 });
 

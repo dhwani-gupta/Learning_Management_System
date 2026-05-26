@@ -7,7 +7,7 @@ const API = axios.create({
 
 // Fetch courses (using randomproducts endpoint)
 export const fetchCourses = async () => {
-  const res = await API.get("/public/randomproducts");
+  const res = await API.get("/public/randomproducts?page=1&limit=20");
   return res.data;
 };
 

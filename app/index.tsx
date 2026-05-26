@@ -1,3 +1,4 @@
+import CoursesPage from "@/screens/CoursesPage";
 import LoginPage from "@/screens/LoginPage";
 import { View } from "react-native";
 
@@ -11,7 +12,7 @@ export default function Index() {
         alignItems: "center",
       }}
     >
-      <LoginPage />
+      <CoursesPage/>
     </View>
   );
 }
